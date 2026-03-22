@@ -34,7 +34,6 @@
 /* USER CODE BEGIN Includes */
 #include "drv8353.h"
 
-
 extern uint16_t adc_buffer[4];
 extern int32_t adc_filtered[4];
 extern volatile uint8_t adc_conv_complete;
@@ -42,8 +41,8 @@ void ADC_StartMonitoring(void);
 
 #define CAPTURE_SIZE 256
 typedef struct {
-    uint32_t timestamp_us;
-    int16_t ia, ib, ic;
+	uint32_t timestamp_us;
+	int16_t ia, ib, ic;
 } capture_t;
 extern capture_t capture_buf[CAPTURE_SIZE];
 extern volatile uint16_t capture_idx;
@@ -165,6 +164,20 @@ int Capture_ADC(struct hShellStruct *hShell, int argc, char **argv) {
 	return 0;
 }
 
+int Debug_Halls(struct hShellStruct *hShell, int argc, char **argv) {
+	(void) argc;
+	(void) argv;
+	GPIO_PinState hall_A = HAL_GPIO_ReadPin(HALL_A_GPIO_Port, HALL_A_Pin);
+	GPIO_PinState hall_B = HAL_GPIO_ReadPin(HALL_B_GPIO_Port, HALL_B_Pin);
+	GPIO_PinState hall_C = HAL_GPIO_ReadPin(HALL_C_GPIO_Port, HALL_C_Pin);
+	uint8_t state = (hall_A << 2) | (hall_B << 1) | hall_C;
+	char str[60];
+	int len = sprintf(str, "Hall: A=%d B=%d C=%d -> state=%d\r\n", hall_A,
+			hall_B, hall_C, state);
+	SerialTransmit(str, len);
+	return 0;
+}
+
 /**
  * @brief  The application entry point.
  * @retval int
@@ -191,7 +204,11 @@ int main(void) {
 	if (HAL_TIM_Base_Start(&htim1) != HAL_OK)
 		Error_Handler();
 
-	if (HAL_TIM_PWM_Start(&htim1, 0) != HAL_OK)
+	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1) != HAL_OK)
+		Error_Handler();
+	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2) != HAL_OK)
+		Error_Handler();
+	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3) != HAL_OK)
 		Error_Handler();
 
 	if (DRV_SetMode(DRV_MODE_SLEEP) != HAL_OK)
@@ -208,6 +225,7 @@ int main(void) {
 	ShellAdd(&hShell, 'S', Set_SetPoint, "Set pwm duty cycle [-100 : 100]");
 	ShellAdd(&hShell, 'P', Print_ADC, "Print ADC values (raw + filtered)");
 	ShellAdd(&hShell, 'C', Capture_ADC, "Capture 256 ADC samples");
+	ShellAdd(&hShell, 'D', Debug_Halls, "Debug hall sensors state");
 
 	HAL_UART_Receive_IT(&huart1, &RX_char, 1);
 	printf("console started\r\n");
