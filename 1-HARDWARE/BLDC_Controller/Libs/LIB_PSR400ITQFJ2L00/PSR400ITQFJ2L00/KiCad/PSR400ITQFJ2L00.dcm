@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP PSR400ITQFJ2L00
+D Current Sense Resistors - SMD 3921 0.002ohm 1% Shunt Res AEC-Q200
+K
+F https://datasheet.datasheetarchive.com/originals/dk/DKDS-18/356551.pdf
+$ENDCMP
+#
+#End Doc Library

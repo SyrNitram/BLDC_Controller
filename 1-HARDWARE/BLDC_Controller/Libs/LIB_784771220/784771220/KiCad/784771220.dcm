@@ -1,0 +1,9 @@
+EESchema-DOCLIB  Version 2.0
+#
+$CMP 784771220
+D Fixed Inductors WE-PDA SMD AEC-Q200 22uH 3.2A 40mOhm
+K
+F https://www.we-online.com/components/products/datasheet/784771220.pdf
+$ENDCMP
+#
+#End Doc Library

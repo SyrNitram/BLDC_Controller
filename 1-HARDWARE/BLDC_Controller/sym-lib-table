@@ -1,0 +1,4 @@
+(sym_lib_table
+  (lib (name "DRV8323RSRGZT")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_DRV8323RSRGZT/DRV8323RSRGZT/KiCad/DRV8323RSRGZT.kicad_sym")(options "")(descr ""))
+  (lib (name "STM32G491CET6")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_STM32G491CET6/STM32G491CET6/KiCad/STM32G491CET6.kicad_sym")(options "")(descr ""))
+)

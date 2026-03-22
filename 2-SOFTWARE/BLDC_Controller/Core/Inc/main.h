@@ -70,10 +70,10 @@ void Error_Handler(void);
 #define SPI_MISO_Pin 		GPIO_PIN_6
 #define SPI_MISO_GPIO_Port 	GPIOA
 #define SPI_MOSI_Pin 		GPIO_PIN_7
-#define SPI_MOSI_GPIO_Port GPIOA
-#define SPI_NSS_Pin GPIO_PIN_0
-#define SPI_NSS_GPIO_Port GPIOB
-#define nFAULT_Pin GPIO_PIN_10
+#define SPI_MOSI_GPIO_Port 	GPIOA
+#define SPI_NSS_Pin 		GPIO_PIN_0
+#define SPI_NSS_GPIO_Port 	GPIOB
+#define nFAULT_Pin 			GPIO_PIN_10
 #define nFAULT_GPIO_Port GPIOB
 #define CAL_Pin GPIO_PIN_11
 #define CAL_GPIO_Port GPIOB
