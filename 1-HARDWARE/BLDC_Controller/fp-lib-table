@@ -1,8 +1,0 @@
-(fp_lib_table
-  (lib (name "DRV8323RSRGZT")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_DRV8323RSRGZT/DRV8323RSRGZT/KiCad")(options "")(descr ""))
-  (lib (name "STM32G491CET6")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_STM32G491CET6/STM32G491CET6/KiCad")(options "")(descr ""))
-  (lib (name "Connector_phase")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_691311700003/691311700003/KiCad")(options "")(descr ""))
-  (lib (name "Shunt_resistor")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_PSR400ITQFJ2L00/PSR400ITQFJ2L00/KiCad")(options "")(descr ""))
-  (lib (name "Self")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_784771220/784771220/KiCad")(options "")(descr ""))
-  (lib (name "Capa")(type "KiCad")(uri "${KIPRJMOD}/Libs/LIB_865080662019/865080662019/KiCad")(options "")(descr ""))
-)

@@ -31,4 +31,8 @@ DRV_UpdateHalls();
 void
 DRV_FaultResolution();
 
+HAL_StatusTypeDef DRV_ReadRegister(uint8_t addr, uint16_t *value);
+
+void DRV_ForceCommutation(uint8_t step, uint32_t dc);
+
 #endif /* DRV8353_INC_DRV8353_H_ */

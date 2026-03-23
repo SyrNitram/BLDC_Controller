@@ -1,9 +1,0 @@
-EESchema-DOCLIB  Version 2.0
-#
-$CMP STM32G491CET6
-D ARM Microcontrollers - MCU Mainstream Arm Cortex-M4+ MCU 170MHz with 512Kbytes of Flash memory
-K
-F https://cz.mouser.com/datasheet/2/389/dm00654712-2042072.pdf
-$ENDCMP
-#
-#End Doc Library

@@ -1,20 +1,20 @@
 /* USER CODE BEGIN Header */
 /**
- ******************************************************************************
- * @file           : main.c
- * @brief          : Main program body
- ******************************************************************************
- * @attention
- *
- * Copyright (c) 2023 STMicroelectronics.
- * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
- ******************************************************************************
- */
+  ******************************************************************************
+  * @file           : main.c
+  * @brief          : Main program body
+  ******************************************************************************
+  * @attention
+  *
+  * Copyright (c) 2023 STMicroelectronics.
+  * All rights reserved.
+  *
+  * This software is licensed under terms that can be found in the LICENSE file
+  * in the root directory of this software component.
+  * If no LICENSE file comes with this software, it is provided AS-IS.
+  *
+  ******************************************************************************
+  */
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
@@ -30,42 +30,40 @@
 #include <stdlib.h>
 #include "shell.h"
 
+
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "drv8353.h"
+#include "board.h"
+#include "motor.h"
 
-extern uint16_t adc_buffer[4];
-extern int32_t adc_filtered[4];
-extern volatile uint8_t adc_conv_complete;
-void ADC_StartMonitoring(void);
-
-#define CAPTURE_SIZE 256
-typedef struct {
-	uint32_t timestamp_us;
-	int16_t ia, ib, ic;
-} capture_t;
-extern capture_t capture_buf[CAPTURE_SIZE];
-extern volatile uint16_t capture_idx;
-extern volatile uint8_t capture_running;
-extern volatile uint8_t capture_ready;
 
 /* USER CODE END Includes */
 
+
 /* Private typedef -----------------------------------------------------------*/
 
+
 /* Private define ------------------------------------------------------------*/
-#define BUFF_MAX 10
+
+
 /* Private macro -------------------------------------------------------------*/
+
 
 /* Private variables ---------------------------------------------------------*/
 uint8_t RX_char = 0;
 
+
 hShell_t hShell;
+
+
+/* Scheduler bare-metal : exécution différée hors IRQ */
+volatile void (*pending_task)(void) = NULL;
+
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 
-void ADC_StartMonitoring(void);
 
 /* Private user code ---------------------------------------------------------*/
 int __io_putchar(int ch) {
@@ -73,45 +71,22 @@ int __io_putchar(int ch) {
 	return ch;
 }
 
+
 uint8_t SerialTransmit(char *pData, uint16_t Size) {
 	HAL_UART_Transmit(&huart1, (uint8_t*) pData, Size, 500);
 	return 0;
 }
 
-void parseBuffer(char *buffer, int N) {
-
-	char cmd = 0, c = 0;
-	int value = 0;
-	if (sscanf(&buffer[0], "%c %d%c", &cmd, &value, &c) != 2) {
-		printf("Erreur: mauvais nombre d'arguments \r\n");
-		printf("cmd : %c   value : %d   c: %c\r\n", cmd, value, c);
-		return;
-	}
-
-	if (cmd != 'H' || cmd != 'S') {
-		printf("Erreur: fonctions possibles : h,  S, C \r\n");
-		return;
-	}
-
-	if (value < -100 || value > 100) {
-		printf("Erreur: le rapport cyclique doit etre entre -100 et 100 \r\n");
-		return;
-	}
-
-	if (cmd == 'S') {
-		//DRV_SetPWM(i);
-		printf("PWM : %d", value);
-	}
-
-	else if (cmd == 'H') {
-		printf("H\t\t help\r\nS [-100 : 100]\t set DC\r\n");
-	}
-}
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
-	ShellProcess(&hShell, RX_char);
+	if (angle_streaming) {
+		angle_streaming = 0;  /* any key stops streaming */
+	} else {
+		ShellProcess(&hShell, RX_char);
+	}
 	HAL_UART_Receive_IT(&huart1, &RX_char, 1);
 }
+
 
 int Set_SetPoint(struct hShellStruct *hShell, int argc, char **argv) {
 	if (hShell == NULL || argc != 2)
@@ -122,6 +97,7 @@ int Set_SetPoint(struct hShellStruct *hShell, int argc, char **argv) {
 	DRV_SetPWM(atoi(argv[1]));
 	return 0;
 }
+
 
 int Print_ADC(struct hShellStruct *hShell, int argc, char **argv) {
 	(void) argc;
@@ -134,6 +110,7 @@ int Print_ADC(struct hShellStruct *hShell, int argc, char **argv) {
 	SerialTransmit(str, strlen(str));
 	return 0;
 }
+
 
 int Capture_ADC(struct hShellStruct *hShell, int argc, char **argv) {
 	(void) argc;
@@ -164,6 +141,7 @@ int Capture_ADC(struct hShellStruct *hShell, int argc, char **argv) {
 	return 0;
 }
 
+
 int Debug_Halls(struct hShellStruct *hShell, int argc, char **argv) {
 	(void) argc;
 	(void) argv;
@@ -178,11 +156,27 @@ int Debug_Halls(struct hShellStruct *hShell, int argc, char **argv) {
 	return 0;
 }
 
+
+int Read_DRV(struct hShellStruct *hShell, int argc, char **argv) {
+	(void) argc;
+	(void) argv;
+	GPIO_PinState fault = HAL_GPIO_ReadPin(nFAULT_GPIO_Port, nFAULT_Pin);
+	char str[40];
+	int len = sprintf(str, "nFAULT = %d (%s)\r\n", fault,
+			fault ? "OK" : "FAULT!");
+	SerialTransmit(str, len);
+	return 0;
+}
+
+
+
+
 /**
- * @brief  The application entry point.
- * @retval int
- */
+  * @brief  The application entry point.
+  * @retval int
+  */
 int main(void) {
+
 
 	/* MCU Configuration--------------------------------------------------------*/
 	/* Reset of all peripherals, Initializes the Flash interface and the Systick. */
@@ -201,8 +195,10 @@ int main(void) {
 	MX_TIM7_Init();
 	MX_TIM6_Init();
 
+
 	if (HAL_TIM_Base_Start(&htim1) != HAL_OK)
 		Error_Handler();
+
 
 	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1) != HAL_OK)
 		Error_Handler();
@@ -210,53 +206,95 @@ int main(void) {
 		Error_Handler();
 	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_3) != HAL_OK)
 		Error_Handler();
+	if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_4) != HAL_OK)
+		Error_Handler();
+
 
 	if (DRV_SetMode(DRV_MODE_SLEEP) != HAL_OK)
 		Error_Handler();
 
+
 	HAL_Delay(1000);
+
 
 	if (DRV_SetMode(DRV_MODE_OPERATING) != HAL_OK)
 		Error_Handler();
 
+
 	HAL_Delay(3000);
+
 
 	ShellInit(&hShell, &SerialTransmit);
 	ShellAdd(&hShell, 'S', Set_SetPoint, "Set pwm duty cycle [-100 : 100]");
 	ShellAdd(&hShell, 'P', Print_ADC, "Print ADC values (raw + filtered)");
 	ShellAdd(&hShell, 'C', Capture_ADC, "Capture 256 ADC samples");
 	ShellAdd(&hShell, 'D', Debug_Halls, "Debug hall sensors state");
+	ShellAdd(&hShell, 'R', Read_DRV, "Read DRV8353 fault status");
+	ShellAdd(&hShell, 'M', Motor_MeasureRL, "Self-commissioning (measure R and L)");
+	ShellAdd(&hShell, 'B', Motor_PrintBEMF, "Print BEMF estimation");
+	ShellAdd(&hShell, 'A', Motor_PrintAngle, "Angle: theta, omega, Ea, Eb");
+
 
 	HAL_UART_Receive_IT(&huart1, &RX_char, 1);
 	printf("console started\r\n");
+
 
 	CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
 	DWT->CYCCNT = 0;
 	DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 
+
 	ADC_StartMonitoring();
 	printf("ADC+DMA started @ 40kHz\r\n");
 
-	while (1) {
+	/* Calibration CSA hardware : CAL=1 court-circuite les entrees
+	   differentielles des amplis courant du DRV8353.
+	   On mesure alors le vrai offset (CSA + ADC) par phase. */
+	HAL_GPIO_WritePin(CAL_GPIO_Port, CAL_Pin, GPIO_PIN_SET);
+	HAL_Delay(1);  // stabilisation amplis CSA
+	Board_CalibrateOffsets();
+	HAL_GPIO_WritePin(CAL_GPIO_Port, CAL_Pin, GPIO_PIN_RESET);
+	printf("Offsets (CAL): Ia=%ld Ib=%ld Ic=%ld\r\n",
+		adc_offsets[0], adc_offsets[1], adc_offsets[2]);
+	printf("Vbat = %ld mV\r\n", (int32_t)(Board_GetVbat() * 1000.0f));
 
+
+	while (1) {
+		if (pending_task != NULL) {
+			void (*task)(void) = pending_task;
+			pending_task = NULL;
+			task();
+		}
 	}
 }
 
+
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
+	if (GPIO_Pin == nFAULT_Pin) {
+		DRV_SetPWM(0);
+		printf("!! DRV FAULT !!\r\n");
+		return;
+	}
 	DRV_UpdateHalls();
 }
 
+
+
+
 /**
- * @brief System Clock Configuration
- * @retval None
- */
-void SystemClock_Config(void) {
-	RCC_OscInitTypeDef RCC_OscInitStruct = { 0 };
-	RCC_ClkInitTypeDef RCC_ClkInitStruct = { 0 };
+  * @brief System Clock Configuration
+  * @retval None
+  */
+void SystemClock_Config(void)
+{
+	RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+	RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+
 
 	/** Configure the main internal regulator output voltage
 	 */
 	HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST);
+
 
 	/** Initializes the RCC Oscillators according to the specified parameters
 	 * in the RCC_OscInitTypeDef structure.
@@ -270,50 +308,60 @@ void SystemClock_Config(void) {
 	RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
 	RCC_OscInitStruct.PLL.PLLQ = RCC_PLLQ_DIV2;
 	RCC_OscInitStruct.PLL.PLLR = RCC_PLLR_DIV2;
-	if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
+	if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+	{
 		Error_Handler();
 	}
 
+
 	/** Initializes the CPU, AHB and APB buses clocks
 	 */
-	RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK
-			| RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+	RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
+			|RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
 	RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
 	RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
 	RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;
 	RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
 
-	if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4) != HAL_OK) {
+
+	if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4) != HAL_OK)
+	{
 		Error_Handler();
 	}
 }
 
+
 /* USER CODE BEGIN 4 */
+
 
 /* USER CODE END 4 */
 
+
 /**
- * @brief  This function is executed in case of error occurrence.
- * @retval None
- */
-void Error_Handler(void) {
+  * @brief  This function is executed in case of error occurrence.
+  * @retval None
+  */
+void Error_Handler(void)
+{
 	/* USER CODE BEGIN Error_Handler_Debug */
 	/* User can add his own implementation to report the HAL error return state */
 	__disable_irq();
 	DRV_SetPWM(0);
-	while (1) {
+	while (1)
+	{
 	}
 	/* USER CODE END Error_Handler_Debug */
 }
 
+
 #ifdef  USE_FULL_ASSERT
 /**
- * @brief  Reports the name of the source file and the source line number
- *         where the assert_param error has occurred.
- * @param  file: pointer to the source file name
- * @param  line: assert_param error line source number
- * @retval None
- */
+  * @brief  Reports the name of the source file and the source line number
+  *         where the assert_param error has occurred.
+  * @param  file: pointer to the source file name
+  * @param  line: assert_param error line source number
+  * @retval None
+  */
 void assert_failed(uint8_t *file, uint32_t line)
 {
 	/* USER CODE BEGIN 6 */
